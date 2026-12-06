@@ -1,0 +1,90 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <AssemblyName>Terraria</AssemblyName>
+    <RootNamespace />
+    <OutputType>Exe</OutputType>
+    <StartupObject>WasmHost</StartupObject>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <WarningLevel>0</WarningLevel>
+    <NoWarn>$(NoWarn);CS0108;CS0162;CS0164;CS0168;CS0169;CS0219;CS0414;CS0649;CS0618;CS1717;CS8981;CS0109;CS0114;CS0628;CS0659;CS0661;CS1522;CA1416;CA2022;SYSLIB0003;SYSLIB0011;SYSLIB0014;SYSLIB0021;SYSLIB0022;SYSLIB0023;SYSLIB0045;SYSLIB0051;SYSLIB0057</NoWarn>
+    <NoWarn>$(NoWarn);IL2026;IL2045;IL2046;IL2055;IL2057;IL2060;IL2062;IL2065;IL2067;IL2070;IL2072;IL2075;IL2077;IL2080;IL2087;IL2090;IL2091;IL2104;IL2111</NoWarn>
+
+    <RunAOTCompilation Condition="'$(TerrariaAot)' == 'true'">true</RunAOTCompilation>
+    <!-- Trimming must stay on (the relinked runtime expects a trimmed CoreLib); framework assemblies are rooted below for reflection. -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <DisableBuildCompression>true</DisableBuildCompression>
+    <WasmBuildNative>true</WasmBuildNative>
+    <WasmEnableThreads>true</WasmEnableThreads>
+    <WasmEnableSIMD>true</WasmEnableSIMD>
+    <WasmEnableExceptionHandling>true</WasmEnableExceptionHandling>
+    <WasmEnableWebcil>true</WasmEnableWebcil>
+    <WasmNativeStrip>false</WasmNativeStrip>
+    <WasmBitcodeCompileOptimizationFlag>-O3</WasmBitcodeCompileOptimizationFlag>
+    <EmccLinkOptimizationFlag>-O3</EmccLinkOptimizationFlag>
+    <EmccCompileOptimizationFlag>-O3</EmccCompileOptimizationFlag>
+    <EmccInitialHeapSize>1073741824</EmccInitialHeapSize>
+    <EmccExtraLDFlags>-sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sWASMFS -sOFFSCREENCANVAS_SUPPORT -sMAXIMUM_MEMORY=4294967296</EmccExtraLDFlags>
+    <EmccEnvironment>web,worker</EmccEnvironment>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="game/**/*.cs" />
+    <Compile Include="host/**/*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../FNA/FNA.Core.csproj" />
+    <Reference Include="libs/CsvHelper.dll" />
+    <Reference Include="libs/Ionic.Zip.CF.dll" />
+    <Reference Include="libs/MP3Sharp.dll" />
+    <Reference Include="libs/NVorbis.dll" />
+    <!-- the game ships a .NET Framework Newtonsoft that relies on CAS; use the current one -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Newtonsoft.Json.Bson" Version="1.0.3" />
+    <Reference Include="libs/Steamworks.NET.dll" />
+    <Reference Include="libs/RailSDK.Net.dll" />
+    <Reference Include="libs/SteelSeriesEngineWrapper.dll" />
+    <Reference Include="libs/OpenNAT.dll" />
+    <PackageReference Include="System.IO.Packaging" Version="9.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <NativeFileReference Include="../statics/SDL3.a" />
+    <NativeFileReference Include="../statics/FNA3D.a" />
+    <NativeFileReference Include="../statics/libmojoshader.a" />
+    <NativeFileReference Include="../statics/FAudio.a" />
+    <NativeFileReference Include="native/wasmfs.c" />
+    <NativeFileReference Include="native/sdl_shim.c" />
+    <NativeFileReference Include="native/__Native.c" />
+    <NativeFileReference Include="native/html5_async.c" />
+    <NativeFileReference Include="native/websocket.c" />
+    <NativeFileReference Include="native/audio.c" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <TrimmerRootAssembly Include="System.Private.CoreLib" />
+    <TrimmerRootAssembly Include="System.Runtime" />
+    <TrimmerRootAssembly Include="System.Collections" />
+    <TrimmerRootAssembly Include="System.Linq" />
+    <TrimmerRootAssembly Include="System.ComponentModel.TypeConverter" />
+    <TrimmerRootAssembly Include="System.ComponentModel.Primitives" />
+    <TrimmerRootAssembly Include="System.Runtime.Serialization.Primitives" />
+    <TrimmerRootAssembly Include="System.Private.Xml" />
+    <TrimmerRootAssembly Include="System.Data.Common" />
+    <TrimmerRootAssembly Include="System.Linq.Expressions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="game/Resources/*" WithCulture="false" Type="Non-Resx" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
