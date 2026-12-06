@@ -1,0 +1,162 @@
+diff --git a/FNA.csproj b/FNA.csproj
+index 84be250..86215eb 100644
+--- a/FNA.csproj
++++ b/FNA.csproj
+@@ -409,7 +409,6 @@
+     <Compile Include="src\Vector2.cs" />
+     <Compile Include="src\Vector3.cs" />
+     <Compile Include="src\Vector4.cs" />
+-    <Compile Include="lib\SDL2-CS\src\SDL2.cs" />
+     <Compile Include="lib\SDL3-CS\SDL3\SDL3.Legacy.cs" />
+     <Compile Include="lib\FAudio\csharp\FAudio.cs" />
+     <Compile Include="lib\Theorafile\csharp\Theorafile.cs" />
+diff --git a/lib/SDL3-CS b/lib/SDL3-CS
+--- a/lib/SDL3-CS
++++ b/lib/SDL3-CS
+@@ -1 +1 @@
+-Subproject commit 598eeda083004decd8ec13bd3658d00e2f08205e
++Subproject commit 598eeda083004decd8ec13bd3658d00e2f08205e-dirty
+diff --git a/src/Content/ContentTypeReaderManager.cs b/src/Content/ContentTypeReaderManager.cs
+index 5fcf9e1..12f44fc 100644
+--- a/src/Content/ContentTypeReaderManager.cs
++++ b/src/Content/ContentTypeReaderManager.cs
+@@ -21,6 +21,9 @@ using System.Text.RegularExpressions;
+ 
+ namespace Microsoft.Xna.Framework.Content
+ {
++	public class ContentTypeReaderMetaTypeManager {
++		public static Type BackupType;
++	}
+ 	public sealed class ContentTypeReaderManager
+ 	{
+ 		#region Private Variables
+@@ -196,6 +199,15 @@ namespace Microsoft.Xna.Framework.Content
+ 						readerTypeString = PrepareType(readerTypeString);
+ 
+ 						Type l_readerType = Type.GetType(readerTypeString);
++						if (l_readerType == null)
++						{
++							if (readerTypeString == "Microsoft.Xna.Framework.Content.ListReader`1[[System.Char, mscorlib]]")
++							{
++								l_readerType = typeof(Microsoft.Xna.Framework.Content.ListReader<System.Char>);
++							} else {
++								l_readerType = ContentTypeReaderMetaTypeManager.BackupType;
++							}
++						}
+ 						if (l_readerType != null)
+ 						{
+ 							ContentTypeReader typeReader;
+diff --git a/src/FNAPlatform/FNAPlatform.cs b/src/FNAPlatform/FNAPlatform.cs
+index c17454b..08d40eb 100644
+--- a/src/FNAPlatform/FNAPlatform.cs
++++ b/src/FNAPlatform/FNAPlatform.cs
+@@ -36,7 +36,7 @@ namespace Microsoft.Xna.Framework
+ 			 * -flibit
+ 			 */
+ 
+-			bool useSDL3 = Environment.GetEnvironmentVariable("FNA_PLATFORM_BACKEND") == "SDL3";
++			bool useSDL3 = true;
+ 
+ 			if (useSDL3)
+ 			{
+diff --git a/src/FNAPlatform/SDL3_FNAPlatform.cs b/src/FNAPlatform/SDL3_FNAPlatform.cs
+index 7ea6ef3..b6cf5e4 100644
+--- a/src/FNAPlatform/SDL3_FNAPlatform.cs
++++ b/src/FNAPlatform/SDL3_FNAPlatform.cs
+@@ -36,6 +36,8 @@ namespace Microsoft.Xna.Framework
+ 
+ 		private static bool SupportsGlobalMouse;
+ 
++		private static uint clickedSincePoll;
++
+ 		private static bool SupportsOrientations;
+ 
+ 		#endregion
+@@ -837,6 +839,12 @@ namespace Microsoft.Xna.Framework
+ 		) {
+ 			SDL.SDL_Event evt;
+ 			char* charsBuffer = stackalloc char[32]; // SDL_TEXTINPUTEVENT_TEXT_SIZE
++			/* Buttons pressed since the last poll stay reported as pressed for this
++			 * tick, even if they were already released: in the browser, input events
++			 * reach this thread in batches, so a quick click can arrive as down+up
++			 * in the same batch and would otherwise never be seen.
++			 */
++			clickedSincePoll = 0;
+ 			while (SDL.SDL_PollEvent(out evt))
+ 			{
+ 				// Keyboard
+@@ -896,6 +904,7 @@ namespace Microsoft.Xna.Framework
+ 				// Mouse Input
+ 				else if (evt.type == (uint) SDL.SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN)
+ 				{
++					clickedSincePoll |= 1u << (evt.button.button - 1);
+ 					Mouse.INTERNAL_onClicked(evt.button.button - 1);
+ 				}
+ 				else if (evt.type == (uint) SDL.SDL_EventType.SDL_EVENT_MOUSE_WHEEL)
+@@ -1147,10 +1156,13 @@ namespace Microsoft.Xna.Framework
+ 			if (SDL.SDL_GetPlatform().Equals("Emscripten"))
+ 			{
+ 				emscriptenGame = game;
++				/* No simulated infinite loop: return to the caller and
++				 * let requestAnimationFrame drive RunOneFrame.
++				 */
+ 				emscripten_set_main_loop(
+ 					RunEmscriptenMainLoop,
+ 					0,
+-					1
++					0
+ 				);
+ 			}
+ 			else
+@@ -1317,6 +1329,7 @@ namespace Microsoft.Xna.Framework
+ 				flags = SDL.SDL_GetMouseState(out fx, out fy);
+ 
+ 			}
++			flags |= (SDL.SDL_MouseButtonFlags) clickedSincePoll;
+ 			// FIXME SDL3: Should this be rounded?
+ 			x = (int) fx;
+ 			y = (int) fy;
+diff --git a/src/Game.cs b/src/Game.cs
+index 14021ec..a6be73a 100644
+--- a/src/Game.cs
++++ b/src/Game.cs
+@@ -181,7 +181,7 @@ namespace Microsoft.Xna.Framework
+ 
+ 		#region Internal Variables
+ 
+-		internal bool RunApplication;
++		public bool RunApplication;
+ 
+ 		#endregion
+ 
+@@ -414,6 +414,17 @@ namespace Microsoft.Xna.Framework
+ 			BeforeLoop();
+ 
+ 			gameTimer = Stopwatch.StartNew();
++
++			/* Browser (Emscripten): frames are driven by the platform
++			 * loop (requestAnimationFrame) after Run returns, so the
++			 * calling thread can go back to its event loop.
++			 */
++			if (FNAPlatform.NeedsPlatformMainLoop())
++			{
++				FNAPlatform.RunPlatformMainLoop(this);
++				return;
++			}
++
+ 			RunLoop();
+ 
+ 			EndRun();
+diff --git a/src/Graphics/FNA3D.cs b/src/Graphics/FNA3D.cs
+index c682073..1dfa3c6 100644
+--- a/src/Graphics/FNA3D.cs
++++ b/src/Graphics/FNA3D.cs
+@@ -16,7 +16,7 @@ using System.Runtime.InteropServices;
+ namespace Microsoft.Xna.Framework.Graphics
+ {
+ 	[System.Security.SuppressUnmanagedCodeSecurity]
+-	internal static class FNA3D
++	public static class FNA3D
+ 	{
+ 		#region Private Constants
+ 

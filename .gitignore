@@ -1,0 +1,21 @@
+# toolchain, downloads and scratch
+.tools/
+statics/
+FNA/
+**/node_modules/
+**/bin/
+**/obj/
+*.log
+
+# generated from your copy of the game (tools/decompile.sh)
+src/game/
+src/libs/
+web/app.ico
+/Content/
+
+# build output
+web/_framework/
+web/version.json
+
+# local secrets
+net/relay/config.json
