@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terraria</title>
+<link rel="icon" href="app.ico">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="canvas" class="canvas" tabindex="0"></canvas>
+
+<div id="launcher" class="launcher">
+  <canvas id="scene" class="scene" aria-hidden="true"></canvas>
+  <canvas id="bubble" class="bubble" hidden aria-hidden="true"></canvas>
+
+  <main class="panel">
+    <canvas id="title" class="title" width="120" height="20" aria-label="Terraria"></canvas>
+    <p class="sub" data-i18n="subtitle"></p>
+
+    <div class="status-row">
+      <span id="status" class="status" data-i18n="preparing"></span>
+      <span id="percent" class="percent"></span>
+    </div>
+    <canvas id="ore-bar" class="ore-bar" aria-hidden="true"></canvas>
+    <div id="detail" class="detail"></div>
+    <div id="tip" class="tip"></div>
+
+    <div class="actions">
+      <button id="play" class="btn primary" disabled>
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2 H5 V3 H7 V4 H9 V5 H10 V7 H9 V8 H7 V9 H5 V10 H3 Z" /></svg>
+        <span data-i18n="play"></span>
+      </button>
+      <button id="export" class="btn" disabled>
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5 1 H7 V6 H9 V7 H8 V8 H7 V9 H5 V8 H4 V7 H3 V6 H5 Z M1 10 H11 V11 H1 Z" /></svg>
+        <span data-i18n="export"></span>
+      </button>
+      <button id="import" class="btn" disabled>
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5 9 H7 V4 H9 V3 H8 V2 H7 V1 H5 V2 H4 V3 H3 V4 H5 Z M1 10 H11 V11 H1 Z" /></svg>
+        <span data-i18n="import"></span>
+      </button>
+      <input id="import-file" type="file" accept=".plr,.wld,.zip,.json,.dat,.bak" multiple hidden>
+    </div>
+
+    <section class="saves-box">
+      <h2 data-i18n="saves"></h2>
+      <div id="saves" class="saves"></div>
+    </section>
+
+    <footer>
+      <span id="storage"></span>
+      <span id="egg" class="egg"></span>
+      <button id="reset-content" class="link" data-i18n="wipe" disabled></button>
+    </footer>
+  </main>
+</div>
+
+<button id="fullscreen" class="fs-btn" hidden data-i18n-title="fullscreenTitle">
+  <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1 H5 V2 H2 V5 H1 Z M7 1 H11 V5 H10 V2 H7 Z M1 7 H2 V10 H5 V11 H1 Z M10 7 H11 V11 H7 V10 H10 Z" /></svg>
+</button>
+
+<div id="wipe" class="crash dialog" hidden>
+  <div class="dialog-box">
+    <h2 data-i18n="wipeTitle"></h2>
+    <p data-i18n="wipeText"></p>
+    <label class="wipe-check"><input id="wipe-saves" type="checkbox"> <span data-i18n="wipeSaves"></span></label>
+    <div class="dialog-actions">
+      <button id="wipe-cancel" class="btn" data-i18n="cancel"></button>
+      <button id="wipe-ok" class="btn danger" data-i18n="wipeOk"></button>
+    </div>
+  </div>
+</div>
+
+<div id="crash" class="crash" hidden>
+  <h2 data-i18n="crashTitle"></h2>
+  <pre id="crash-text"></pre>
+  <button class="btn" onclick="location.reload()" data-i18n="reload"></button>
+</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
