@@ -3,6 +3,7 @@ import { Scene, OreBar, drawText } from './scene.js';
 import { textWidth } from './pixelfont.js';
 import { t, lang, gameCulture, applyStatic } from './i18n.js';
 import { applyCursors } from './cursors.js';
+import { initRooms } from './rooms.js';
 
 applyStatic();
 fetch('version.json', { cache: 'no-store' })
@@ -557,6 +558,9 @@ window.terrariaOpenFolder = async (path) => {
   toast(t.folderZipped(a.download));
 };
 
+const RELAY = params.get('relay') || 'wss://wasmnet.hacks.win';
+const RELAY_HTTP = RELAY.replace(/^ws/, 'http');
+initRooms({ relay: RELAY, relayHttp: RELAY_HTTP, game: () => exportsApi, inGame: () => ui.launcher.classList.contains('hidden'), poll: !params.has('norooms') });
 
 // The game thread saved everything after Chrome dropped the WebGL context (wasmfs.c): reload.
 window.terrariaGraphicsLost = () => {
