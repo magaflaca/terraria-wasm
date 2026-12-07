@@ -1,0 +1,35 @@
+[Unit]
+Description=terraria-wasm WebSocket relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=twrelay
+Group=twrelay
+WorkingDirectory=/opt/terraria-wasm-relay
+ExecStart=/usr/bin/node /opt/terraria-wasm-relay/server.mjs /etc/terraria-wasm-relay/config.json
+Restart=always
+RestartSec=3
+LimitNOFILE=16384
+MemoryMax=512M
+# Never more than half a core: the proxy pool's checks must not compete with the game servers here.
+CPUQuota=50%
+StateDirectory=terraria-wasm-relay
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=true
+LockPersonality=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

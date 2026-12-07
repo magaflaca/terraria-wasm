@@ -1,0 +1,10 @@
+{
+  "name": "terraria-wasm-relay",
+  "private": true,
+  "type": "module",
+  "description": "WebSocket relay for terraria-wasm rooms (browser-hosted games)",
+  "main": "server.mjs",
+  "dependencies": {
+    "ws": "8.18.3"
+  }
+}
