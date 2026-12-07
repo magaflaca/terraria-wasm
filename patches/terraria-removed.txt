@@ -1,0 +1,13 @@
+ReLogic/Localization/IME/Windows/Imm.cs
+ReLogic/Localization/IME/Windows/NativeMethods.cs
+ReLogic/Localization/IME/WindowsIme.cs
+ReLogic/OS/Windows/Clipboard.cs
+ReLogic/OS/Windows/NativeMethods.cs
+ReLogic/OS/Windows/PathService.cs
+ReLogic/OS/Windows/STATaskInvoker.cs
+ReLogic/OS/Windows/WindowService.cs
+ReLogic/OS/Windows/WindowsMessage.cs
+ReLogic/OS/Windows/WindowsMessageHook.cs
+ReLogic/OS/Windows/WindowsMouseNotifier.cs
+ReLogic/OS/Windows/WindowsPlatform.cs
+Terraria/LinuxLaunch.cs

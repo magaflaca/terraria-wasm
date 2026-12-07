@@ -1,0 +1,908 @@
+diff --git a/GNS_API.cs b/GNS_API.cs
+index c273d92..904a17f 100644
+--- a/GNS_API.cs
++++ b/GNS_API.cs
+@@ -41,7 +41,7 @@ public static class GNS_API
+ 	{
+ 		lock (UpdateLock)
+ 		{
+-			if (!Started)
++			if (!Started && !OperatingSystem.IsBrowser())
+ 			{
+ 				Started = true;
+ 				GNS_Startup();
+diff --git a/ReLogic/Content/Sources/XnaContentSource.cs b/ReLogic/Content/Sources/XnaContentSource.cs
+index 7a7ee75..1259af4 100644
+--- a/ReLogic/Content/Sources/XnaContentSource.cs
++++ b/ReLogic/Content/Sources/XnaContentSource.cs
+@@ -27,7 +27,10 @@ public class XnaContentSource : IContentSource
+ 	public void Refresh()
+ 	{
+ 		_files.Clear();
+-		string[] files = Directory.GetFiles(_rootDirectory, "*.xnb", SearchOption.AllDirectories);
++		if (!ContentIndex.TryGetFiles(_rootDirectory, ".xnb", out var files))
++		{
++			files = Directory.GetFiles(_rootDirectory, "*.xnb", SearchOption.AllDirectories);
++		}
+ 		foreach (string text in files)
+ 		{
+ 			_files.Add(text.ToLower());
+diff --git a/ReLogic/Content/Sources/XnaDirectContentSource.cs b/ReLogic/Content/Sources/XnaDirectContentSource.cs
+index b429058..db9c2db 100644
+--- a/ReLogic/Content/Sources/XnaDirectContentSource.cs
++++ b/ReLogic/Content/Sources/XnaDirectContentSource.cs
+@@ -25,7 +25,10 @@ public class XnaDirectContentSource : IContentSource
+ 	public void Refresh()
+ 	{
+ 		_files.Clear();
+-		string[] files = Directory.GetFiles(_rootDirectory, "*.xnb", SearchOption.AllDirectories);
++		if (!ContentIndex.TryGetFiles(_rootDirectory, ".xnb", out var files))
++		{
++			files = Directory.GetFiles(_rootDirectory, "*.xnb", SearchOption.AllDirectories);
++		}
+ 		foreach (string text in files)
+ 		{
+ 			_files.Add(text.ToLower());
+diff --git a/ReLogic/OS/Linux/PathService.cs b/ReLogic/OS/Linux/PathService.cs
+index e06b0d6..58f0541 100644
+--- a/ReLogic/OS/Linux/PathService.cs
++++ b/ReLogic/OS/Linux/PathService.cs
+@@ -24,11 +24,24 @@ internal class PathService : ReLogic.OS.Base.PathService
+ 
+ 	public override void OpenURL(string url)
+ 	{
++		if (OperatingSystem.IsBrowser())
++		{
++			WasmHost.OpenUrl(url);
++			return;
++		}
+ 		Process.Start("xdg-open", "\"" + url + "\"");
+ 	}
+ 
+ 	public override void MoveToRecycleBin(string path)
+ 	{
++		if (OperatingSystem.IsBrowser())
++		{
++			if (File.Exists(path))
++			{
++				File.Delete(path);
++			}
++			return;
++		}
+ 		string text = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+ 		if (string.IsNullOrEmpty(text))
+ 		{
+diff --git a/ServerAutoFinder.cs b/ServerAutoFinder.cs
+index 5ea2940..ac01302 100644
+--- a/ServerAutoFinder.cs
++++ b/ServerAutoFinder.cs
+@@ -416,6 +416,11 @@ public static class ServerAutoFinder
+ 
+ 	public static void StartSearching()
+ 	{
++		if (OperatingSystem.IsBrowser())
++		{
++			Stage = ServerAutoFinderStage.Searching;
++			return;
++		}
+ 		if (m_LobbyDataUpdate == null)
+ 		{
+ 			m_LobbyDataUpdate = Callback<LobbyDataUpdate_t>.Create(OnLobbyDataUpdate);
+@@ -436,8 +441,24 @@ public static class ServerAutoFinder
+ 		}
+ 	}
+ 
++	public static void SetBrowserResults(List<SearchServerResult> results)
++	{
++		lock (TempResults)
++		{
++			TempResults.Clear();
++			TempResults.AddRange(results);
++		}
++		LastListUpdate = new DateTime(0L);
++	}
++
+ 	public static void StopSearching()
+ 	{
++		if (OperatingSystem.IsBrowser())
++		{
++			Results.Clear();
++			DisplayFriendResults.Clear();
++			return;
++		}
+ 		if (broadcastThread != null)
+ 		{
+ 			broadcastThread.Abort();
+diff --git a/Terraria/Achievements/AchievementManager.cs b/Terraria/Achievements/AchievementManager.cs
+index 287a797..b975ecc 100644
+--- a/Terraria/Achievements/AchievementManager.cs
++++ b/Terraria/Achievements/AchievementManager.cs
+@@ -75,7 +75,7 @@ public class AchievementManager
+ 			try
+ 			{
+ 				using MemoryStream memoryStream = new MemoryStream();
+-				using CryptoStream cryptoStream = new CryptoStream(memoryStream, new RijndaelManaged().CreateEncryptor(_cryptoKey, _cryptoKey), CryptoStreamMode.Write);
++				using CryptoStream cryptoStream = new CryptoStream(memoryStream, new ManagedRijndael().CreateEncryptor(_cryptoKey, _cryptoKey), CryptoStreamMode.Write);
+ 				using BsonWriter bsonWriter = new BsonWriter(cryptoStream);
+ 				JsonSerializer.Create(_serializerSettings).Serialize(bsonWriter, _achievements);
+ 				bsonWriter.Flush();
+@@ -113,7 +113,7 @@ public class AchievementManager
+ 			try
+ 			{
+ 				using MemoryStream stream = new MemoryStream(buffer);
+-				using CryptoStream stream2 = new CryptoStream(stream, new RijndaelManaged().CreateDecryptor(_cryptoKey, _cryptoKey), CryptoStreamMode.Read);
++				using CryptoStream stream2 = new CryptoStream(stream, new ManagedRijndael().CreateDecryptor(_cryptoKey, _cryptoKey), CryptoStreamMode.Read);
+ 				using BsonReader reader = new BsonReader(stream2);
+ 				dictionary = JsonSerializer.Create(_serializerSettings).Deserialize<Dictionary<string, StoredAchievement>>(reader);
+ 			}
+diff --git a/Terraria/IngameOptions.cs b/Terraria/IngameOptions.cs
+index 5235fb4..79874cb 100644
+--- a/Terraria/IngameOptions.cs
++++ b/Terraria/IngameOptions.cs
+@@ -899,7 +899,7 @@ public static class IngameOptions
+ 		if (category == 2)
+ 		{
+ 			int num18 = 0;
+-			if (DrawRightSide(sb, Main.graphics.IsFullScreen ? Lang.menu[49].Value : Lang.menu[50].Value, num18, vector6, vector7, rightScale[num18], (rightScale[num18] - num4) / (num5 - num4)))
++			if (DrawRightSide(sb, Main.IsFullScreenForDisplay ? Lang.menu[49].Value : Lang.menu[50].Value, num18, vector6, vector7, rightScale[num18], (rightScale[num18] - num4) / (num5 - num4)))
+ 			{
+ 				rightHover = num18;
+ 				if (flag4)
+diff --git a/Terraria/Localization/LanguageManager.cs b/Terraria/Localization/LanguageManager.cs
+index e41562c..16676ba 100644
+--- a/Terraria/Localization/LanguageManager.cs
++++ b/Terraria/Localization/LanguageManager.cs
+@@ -144,13 +144,14 @@ public class LanguageManager
+ 				}
+ 				LoadLanguageFromFileTextJson(text2, canCreateCategories: true);
+ 			}
+-			catch (Exception)
++			catch (Exception value)
+ 			{
+ 				if (Debugger.IsAttached)
+ 				{
+ 					Debugger.Break();
+ 				}
+ 				Console.WriteLine("Failed to load language file: " + text);
++				Console.WriteLine(value);
+ 				break;
+ 			}
+ 		}
+diff --git a/Terraria/Main.cs b/Terraria/Main.cs
+index a1728f0..dc4d1b5 100644
+--- a/Terraria/Main.cs
++++ b/Terraria/Main.cs
+@@ -86,6 +86,12 @@ namespace Terraria;
+ 
+ public class Main : Game
+ {
++	public static int BrowserViewportWidth = 1280;
++
++	public static int BrowserViewportHeight = 720;
++
++	public static string BrowserLanguage;
++
+ 	public static class CurrentFrameFlags
+ 	{
+ 		public static class Hacks
+@@ -4497,6 +4503,18 @@ public class Main : Game
+ 		int currentValue3 = graphics.PreferredBackBufferHeight;
+ 		configuration.Get("DisplayWidth", ref currentValue2);
+ 		configuration.Get("DisplayHeight", ref currentValue3);
++		if (OperatingSystem.IsBrowser())
++		{
++			startFullscreen = false;
++			screenMaximized = false;
++			screenBorderless = false;
++			PendingBorderlessState = false;
++			screenBorderlessPendingResizes = 0;
++			maxScreenW = Math.Max(maxScreenW, BrowserViewportWidth);
++			maxScreenH = Math.Max(maxScreenH, BrowserViewportHeight);
++			currentValue2 = BrowserViewportWidth;
++			currentValue3 = BrowserViewportHeight;
++		}
+ 		LastLoadedResolution = new Microsoft.Xna.Framework.Point(currentValue2, currentValue3);
+ 		if (!startFullscreen)
+ 		{
+@@ -4515,6 +4533,11 @@ public class Main : Game
+ 		configuration.Get("AutoPause", ref autoPause);
+ 		_needsLanguageSelect = !configuration.Contains("Language");
+ 		string text = configuration.Get("Language", "en-US");
++		if (_needsLanguageSelect && BrowserLanguage != null)
++		{
++			text = BrowserLanguage;
++			_needsLanguageSelect = false;
++		}
+ 		int result = 0;
+ 		if (int.TryParse(text, out result))
+ 		{
+@@ -5415,7 +5438,7 @@ public class Main : Game
+ 		rand = new UnifiedRandom();
+ 		if (autoShutdown)
+ 		{
+-			string lpWindowName = (Console.Title = "terraria" + rand.Next(int.MaxValue));
++			string lpWindowName = (WasmConsole.Title = "terraria" + rand.Next(int.MaxValue));
+ 			if (Platform.IsWindows)
+ 			{
+ 				IntPtr intPtr = FindWindow(null, lpWindowName);
+@@ -5427,7 +5450,7 @@ public class Main : Game
+ 		}
+ 		else
+ 		{
+-			Console.Title = "Terraria Server " + versionNumber2;
++			WasmConsole.Title = "Terraria Server " + versionNumber2;
+ 		}
+ 		dedServ = true;
+ 		showSplash = false;
+@@ -5466,7 +5489,7 @@ public class Main : Game
+ 				}
+ 				try
+ 				{
+-					Console.Clear();
++					WasmConsole.Clear();
+ 				}
+ 				catch
+ 				{
+@@ -5494,7 +5517,7 @@ public class Main : Game
+ 					}
+ 					try
+ 					{
+-						Console.Clear();
++						WasmConsole.Clear();
+ 					}
+ 					catch
+ 					{
+@@ -5540,7 +5563,7 @@ public class Main : Game
+ 						}
+ 						try
+ 						{
+-							Console.Clear();
++							WasmConsole.Clear();
+ 						}
+ 						catch
+ 						{
+@@ -5585,7 +5608,7 @@ public class Main : Game
+ 						}
+ 						try
+ 						{
+-							Console.Clear();
++							WasmConsole.Clear();
+ 						}
+ 						catch
+ 						{
+@@ -5625,7 +5648,7 @@ public class Main : Game
+ 						}
+ 						try
+ 						{
+-							Console.Clear();
++							WasmConsole.Clear();
+ 						}
+ 						catch
+ 						{
+@@ -5649,7 +5672,7 @@ public class Main : Game
+ 							flag2 = false;
+ 							try
+ 							{
+-								Console.Clear();
++								WasmConsole.Clear();
+ 							}
+ 							catch
+ 							{
+@@ -5659,7 +5682,7 @@ public class Main : Game
+ 						{
+ 							try
+ 							{
+-								Console.Clear();
++								WasmConsole.Clear();
+ 							}
+ 							catch
+ 							{
+@@ -5696,7 +5719,7 @@ public class Main : Game
+ 							flag2 = false;
+ 							try
+ 							{
+-								Console.Clear();
++								WasmConsole.Clear();
+ 							}
+ 							catch
+ 							{
+@@ -5738,10 +5761,11 @@ public class Main : Game
+ 							oldStatusText = statusText;
+ 							Console.WriteLine(statusText);
+ 						}
++						WasmHost.YieldWhileWaiting();
+ 					}
+ 					try
+ 					{
+-						Console.Clear();
++						WasmConsole.Clear();
+ 					}
+ 					catch
+ 					{
+@@ -5759,6 +5783,7 @@ public class Main : Game
+ 							}
+ 							Console.WriteLine(value2);
+ 						}
++						WasmHost.YieldWhileWaiting();
+ 					}
+ 					continue;
+ 				}
+@@ -5796,7 +5821,7 @@ public class Main : Game
+ 						}
+ 						try
+ 						{
+-							Console.Clear();
++							WasmConsole.Clear();
+ 						}
+ 						catch
+ 						{
+@@ -5827,7 +5852,7 @@ public class Main : Game
+ 						}
+ 						try
+ 						{
+-							Console.Clear();
++							WasmConsole.Clear();
+ 						}
+ 						catch
+ 						{
+@@ -5858,7 +5883,7 @@ public class Main : Game
+ 						}
+ 						try
+ 						{
+-							Console.Clear();
++							WasmConsole.Clear();
+ 						}
+ 						catch
+ 						{
+@@ -5872,7 +5897,7 @@ public class Main : Game
+ 					flag = false;
+ 					try
+ 					{
+-						Console.Clear();
++						WasmConsole.Clear();
+ 					}
+ 					catch
+ 					{
+@@ -5885,7 +5910,7 @@ public class Main : Game
+ 		}
+ 		try
+ 		{
+-			Console.Clear();
++			WasmConsole.Clear();
+ 		}
+ 		catch
+ 		{
+@@ -5907,12 +5932,13 @@ public class Main : Game
+ 					Console.WriteLine(statusText);
+ 				}
+ 			}
++			WasmHost.YieldWhileWaiting();
+ 		}
+ 		try
+ 		{
+ 			if (WorldFile.LastThrownLoadException == null)
+ 			{
+-				Console.Clear();
++				WasmConsole.Clear();
+ 			}
+ 		}
+ 		catch
+@@ -5934,7 +5960,7 @@ public class Main : Game
+ 		Console.WriteLine(Language.GetTextValue("CLI.ListeningOnPort", Netplay.ListenPort));
+ 		Console.WriteLine(Language.GetTextValue("CLI.HelpHint"));
+ 		Console.WriteLine("");
+-		Console.Title = "Terraria Server: " + worldName;
++		WasmConsole.Title = "Terraria Server: " + worldName;
+ 		Stopwatch stopwatch = new Stopwatch();
+ 		if (!autoShutdown)
+ 		{
+@@ -6017,7 +6043,7 @@ public class Main : Game
+ 		string value = "\t";
+ 		while (true)
+ 		{
+-			Console.Clear();
++			WasmConsole.Clear();
+ 			Console.WriteLine(Language.GetTextValue("CLI.Server", versionNumber2));
+ 			Console.WriteLine();
+ 			int num = 0;
+@@ -6040,13 +6066,13 @@ public class Main : Game
+ 			}
+ 			if (!int.TryParse(text3, out var result))
+ 			{
+-				Console.Clear();
++				WasmConsole.Clear();
+ 				continue;
+ 			}
+ 			int num2 = result - 1;
+ 			if (num2 < 0 || num2 >= list.Count)
+ 			{
+-				Console.Clear();
++				WasmConsole.Clear();
+ 			}
+ 			else
+ 			{
+@@ -6218,7 +6244,7 @@ public class Main : Game
+ 				{
+ 					try
+ 					{
+-						Console.Clear();
++						WasmConsole.Clear();
+ 					}
+ 					catch
+ 					{
+@@ -18599,6 +18625,10 @@ public class Main : Game
+ 
+ 	private static void DoUpdate_AltEnter_ToggleFullscreen()
+ 	{
++		if (OperatingSystem.IsBrowser())
++		{
++			return; // the page handles Alt+Enter / F11 itself (Fullscreen API needs the key event)
++		}
+ 		if ((keyState.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.LeftAlt) || keyState.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.RightAlt)) && keyState.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.Enter))
+ 		{
+ 			if (toggleFullscreen)
+@@ -49119,6 +49149,12 @@ public class Main : Game
+ 	protected void QuitGame()
+ 	{
+ 		SaveSettings();
++		if (OperatingSystem.IsBrowser())
++		{
++			GameAskedToQuit = false;
++			WasmHost.ExitToLauncher();
++			return;
++		}
+ 		if (!dedServ)
+ 		{
+ 			SocialAPI.Shutdown();
+@@ -51507,7 +51543,7 @@ public class Main : Game
+ 					}
+ 					num32++;
+ 				}
+-				array9[num32] = (graphics.IsFullScreen ? Lang.menu[49].Value : Lang.menu[50].Value);
++				array9[num32] = (IsFullScreenForDisplay ? Lang.menu[49].Value : Lang.menu[50].Value);
+ 				if (selectedMenu == num32)
+ 				{
+ 					action = (Action)Delegate.Combine(action, new Action(ToggleFullScreen));
+@@ -53311,6 +53347,16 @@ public class Main : Game
+ 		text = text + " -worldrollbackstokeep " + WorldRollingBackupsCountToKeep;
+ 		Netplay.HostToken = NewToken();
+ 		text = text + " -hosttoken " + Netplay.HostToken;
++		if (OperatingSystem.IsBrowser())
++		{
++			// the page runs the server in a hidden frame; this client joins its room (WasmHost.OnRoomReady)
++			ServerHasRemoteIP = false;
++			ServerHasPassword = !string.IsNullOrEmpty(Netplay.ServerPassword);
++			statusText = Lang.menu[8].Value;
++			menuMode = 14;
++			WasmHost.StartRoomServer(text + " -port " + RoomDirectory.Port, ActivePlayerFileData?.Name ?? "Terraria", ActiveWorldFileData?.Name ?? "", ServerHasPassword);
++			return;
++		}
+ 		tServer = new Process();
+ 		if (Platform.IsLinux)
+ 		{
+@@ -68008,11 +68054,25 @@ public class Main : Game
+ 
+ 	public static void ToggleFullScreen()
+ 	{
+-		SetFullScreen(!graphics.IsFullScreen);
++		if (OperatingSystem.IsBrowser())
++		{
++			SetFullScreen(!(WasmHost.PendingBrowserFullscreen ?? BrowserFullscreen));
++			return;
++		}
++		SetFullScreen(!IsFullScreenForDisplay);
+ 	}
+ 
++	public static bool BrowserFullscreen;
++
++	public static bool IsFullScreenForDisplay => OperatingSystem.IsBrowser() ? BrowserFullscreen : graphics.IsFullScreen;
++
+ 	public static void SetFullScreen(bool fullscreen)
+ 	{
++		if (OperatingSystem.IsBrowser())
++		{
++			WasmHost.RequestBrowserFullscreen(fullscreen);
++			return;
++		}
+ 		SetDisplayMode(PendingResolutionWidth, PendingResolutionHeight, fullscreen);
+ 	}
+ 
+diff --git a/Terraria/MessageBuffer.cs b/Terraria/MessageBuffer.cs
+index 6f53dbb..eac9f82 100644
+--- a/Terraria/MessageBuffer.cs
++++ b/Terraria/MessageBuffer.cs
+@@ -142,6 +142,7 @@ public class MessageBuffer
+ 			return;
+ 		}
+ 		Main.ActiveNetDiagnosticsUI.CountReadMessage(b, length);
++		NetTrace.Message(sent: false, b, whoAmI, length);
+ 		if (Main.netMode == 1 && Netplay.Connection.StatusMax > 0)
+ 		{
+ 			Netplay.Connection.StatusCount++;
+@@ -4580,6 +4581,10 @@ public class MessageBuffer
+ 		{
+ 			string text = reader.ReadString();
+ 			Main.player[whoAmI].host = !string.IsNullOrWhiteSpace(Netplay.HostToken) && Netplay.HostToken == text;
++			if (Main.player[whoAmI].host)
++			{
++				Netplay.BrowserHostSeen = true;
++			}
+ 			break;
+ 		}
+ 		case 165:
+diff --git a/Terraria/Net/Sockets/TcpSocket.cs b/Terraria/Net/Sockets/TcpSocket.cs
+index d0b3545..df3cb66 100644
+--- a/Terraria/Net/Sockets/TcpSocket.cs
++++ b/Terraria/Net/Sockets/TcpSocket.cs
+@@ -32,6 +32,11 @@ public class TcpSocket : ISocket
+ 
+ 	public TcpSocket()
+ 	{
++		// no raw TCP in a browser; Netplay creates one statically, so do not throw
++		if (OperatingSystem.IsBrowser())
++		{
++			return;
++		}
+ 		_connection = new TcpClient
+ 		{
+ 			NoDelay = true
+@@ -54,7 +59,7 @@ public class TcpSocket : ISocket
+ 
+ 	private void CloseConnection()
+ 	{
+-		_connection.Close();
++		_connection?.Close();
+ 		if (_debugStream != null)
+ 		{
+ 			_debugStream.Close();
+@@ -69,7 +74,7 @@ public class TcpSocket : ISocket
+ 			{
+ 				return false;
+ 			}
+-			if (!_connection.Connected)
++			if (_connection == null || !_connection.Connected)
+ 			{
+ 				return false;
+ 			}
+@@ -89,6 +94,10 @@ public class TcpSocket : ISocket
+ 	{
+ 		Invariant.Assert(address.Type == AddressType.Tcp, "TcpSocket can only access a TcpAddress as a remote address.");
+ 		TcpAddress tcpAddress = (TcpAddress)address;
++		if (_connection == null)
++		{
++			throw new PlatformNotSupportedException("TCP connections are not available in the browser build");
++		}
+ 		_connection.Connect(tcpAddress.Address, tcpAddress.Port);
+ 		_remoteAddress = address;
+ 	}
+@@ -155,7 +164,7 @@ public class TcpSocket : ISocket
+ 
+ 	bool ISocket.IsDataAvailable()
+ 	{
+-		if (!_connection.Connected)
++		if (_connection == null || !_connection.Connected)
+ 		{
+ 			return false;
+ 		}
+diff --git a/Terraria/NetMessage.cs b/Terraria/NetMessage.cs
+index aa21ca1..b78fc4d 100644
+--- a/Terraria/NetMessage.cs
++++ b/Terraria/NetMessage.cs
+@@ -1969,6 +1969,7 @@ public class NetMessage
+ 			byte messageId = data[2];
+ 			buffer[remoteClient].spamCount++;
+ 			Main.ActiveNetDiagnosticsUI.CountSentMessage(messageId, num);
++			NetTrace.Message(sent: true, messageId, remoteClient, num);
+ 			if (!Main.dedServ)
+ 			{
+ 				Netplay.Connection.Socket.AsyncSend(data, 0, num, Netplay.Connection.ClientWriteCallBack);
+@@ -2701,6 +2702,10 @@ public class NetMessage
+ 			text += $" @{Netplay.Clients[bufferIndex].Socket.GetRemoteAddress()}({Netplay.Clients[bufferIndex].Name})";
+ 		}
+ 		text = text + ". " + exception;
++		if (OperatingSystem.IsBrowser())
++		{
++			WasmHost.Log("[net] " + text);
++		}
+ 		Invariant.Assert(condition: false, text);
+ 	}
+ 
+diff --git a/Terraria/Netplay.cs b/Terraria/Netplay.cs
+index 0d434d0..080808d 100644
+--- a/Terraria/Netplay.cs
++++ b/Terraria/Netplay.cs
+@@ -96,7 +96,7 @@ public class Netplay
+ 
+ 	public static bool UseUPNP = true;
+ 
+-	public static bool UseGNS = true;
++	public static bool UseGNS = !OperatingSystem.IsBrowser();
+ 
+ 	public static bool SaveOnServerExit = true;
+ 
+@@ -337,7 +337,16 @@ public class Netplay
+ 			Clients[i].Id = i;
+ 			Clients[i].ReadBuffer = new byte[1024];
+ 		}
+-		TcpListener = new TcpSocket();
++		if (OperatingSystem.IsBrowser())
++		{
++			UseGNS = false;
++			UseUPNP = false;
++			TcpListener = new RoomHostSocket();
++		}
++		else
++		{
++			TcpListener = new TcpSocket();
++		}
+ 		if (UseGNS)
+ 		{
+ 			GNS_API.Startup();
+@@ -369,13 +378,23 @@ public class Netplay
+ 	private static void ServerLoop()
+ 	{
+ 		int num = 0;
+-		StartBroadCasting();
++		bool browser = OperatingSystem.IsBrowser();
++		if (!browser)
++		{
++			StartBroadCasting();
++		}
+ 		while (!Disconnect)
+ 		{
+ 			ProcessPendingConnections();
+ 			UpdateConnectedClients();
+ 			num = (num + 1) % 10;
+-			Thread.Sleep((num == 0) ? 1 : 0);
++			// The browser has fewer cores to spare: sleep a little every pass instead of spinning.
++			Thread.Sleep(browser ? 1 : ((num == 0) ? 1 : 0));
++		}
++		if (browser)
++		{
++			TcpListener.StopListening();
++			return;
+ 		}
+ 		StopBroadCasting();
+ 		GNS_API.Shutdown();
+@@ -405,6 +424,11 @@ public class Netplay
+ 				{
+ 					Console.WriteLine(Language.GetTextValue("Net.ClientLostConnection", Clients[i].Socket.GetRemoteAddress()));
+ 				}
++				if (OperatingSystem.IsBrowser())
++				{
++					// The host mark belongs to the connection, not to the slot a later player reuses.
++					Main.player[i].host = false;
++				}
+ 				remoteClient.Reset();
+ 				if (Main.autoShutdown)
+ 				{
+@@ -425,14 +449,26 @@ public class Netplay
+ 				return;
+ 			}
+ 		}
++		if (OperatingSystem.IsBrowser() && !BrowserHostSeen)
++		{
++			// Someone else came and went before the host finished joining: keep waiting for it.
++			return;
++		}
+ 		Console.WriteLine(Language.GetTextValue("Net.ServerAutoShutdown"));
+ 		Disconnect = true;
+ 	}
+ 
++	public static bool BrowserHostSeen;
++
+ 	public static bool DoesPlayerSlotCountAsAHost(int plr)
+ 	{
+ 		if (Clients[plr].State == 10)
+ 		{
++			if (OperatingSystem.IsBrowser())
++			{
++				// in browser rooms nobody comes from 127.0.0.1: the host is whoever sent the host token
++				return Main.player[plr].host;
++			}
+ 			return Clients[plr].Socket.GetRemoteAddress().IsLocalHost();
+ 		}
+ 		return false;
+@@ -475,6 +511,10 @@ public class Netplay
+ 		{
+ 			return;
+ 		}
++		if (OperatingSystem.IsBrowser() && RoomDirectory.TryGetRoom(ServerIPText, ListenPort, out _))
++		{
++			return;
++		}
+ 		bool favorite = false;
+ 		bool hardMode = false;
+ 		string text = string.Empty;
+@@ -702,7 +742,8 @@ public class Netplay
+ 		Main.menuMode = 14;
+ 		if (!Main.autoPass)
+ 		{
+-			Main.statusText = Language.GetTextValue("Net.ConnectingTo", address.GetFriendlyName());
++			string target = (OperatingSystem.IsBrowser() && !string.IsNullOrEmpty(ServerIPText)) ? (ServerIPText + ":" + ListenPort) : address.GetFriendlyName();
++			Main.statusText = Language.GetTextValue("Net.ConnectingTo", target);
+ 		}
+ 		Main.netMode = 1;
+ 		Main.TrySetPreparationState(Main.WorldPreparationState.AwaitingData);
+@@ -831,6 +872,10 @@ public class Netplay
+ 		}
+ 		catch (Exception value)
+ 		{
++			if (OperatingSystem.IsBrowser())
++			{
++				WasmHost.Log("[net] client loop failed: " + value);
++			}
+ 			try
+ 			{
+ 				using StreamWriter streamWriter = new StreamWriter("client-crashlog.txt", append: true);
+@@ -888,7 +933,14 @@ public class Netplay
+ 		{
+ 			if (clientThread.IsAlive)
+ 			{
+-				clientThread.Abort();
++				try
++				{
++					clientThread.Abort();
++				}
++				catch (PlatformNotSupportedException)
++				{
++					// .NET cannot abort threads; the old client threads end on Disconnect.
++				}
+ 			}
+ 		}
+ 		clientThreads.Clear();
+@@ -908,7 +960,7 @@ public class Netplay
+ 			GNS_API.Startup();
+ 		}
+ 		DirectConnectionAddress = null;
+-		Connection.Socket = new TcpSocket();
++		Connection.Socket = OperatingSystem.IsBrowser() ? new RelaySocket() : new TcpSocket();
+ 		DirectConnectionAddress = new TcpAddress(ServerIP, ListenPort);
+ 		ClientLoopSetup(DirectConnectionAddress);
+ 		DirectMode = DirectConnectionMode.None;
+@@ -951,6 +1003,12 @@ public class Netplay
+ 				ServerIPText = address.ToString();
+ 				return true;
+ 			}
++			if (OperatingSystem.IsBrowser())
++			{
++				ServerIP = IPAddress.Any;
++				ServerIPText = remoteAddress.Trim();
++				return ServerIPText.Length > 0;
++			}
+ 			IPAddress[] addressList = Dns.GetHostEntry(remoteAddress).AddressList;
+ 			for (int i = 0; i < addressList.Length; i++)
+ 			{
+@@ -978,6 +1036,12 @@ public class Netplay
+ 				ServerIPText = address.ToString();
+ 				Main.StartClientGameplay();
+ 			}
++			else if (OperatingSystem.IsBrowser())
++			{
++				ServerIP = IPAddress.Any;
++				ServerIPText = remoteAddress.Trim();
++				Main.StartClientGameplay();
++			}
+ 			else
+ 			{
+ 				InvalidateAllOngoingIPSetAttempts();
+@@ -1061,6 +1125,7 @@ public class Netplay
+ 
+ 	public static void UpdateInMainThread()
+ 	{
++		NetTrace.Summary();
+ 		if (Main.dedServ)
+ 		{
+ 			UpdateServerInMainThread();
+diff --git a/Terraria/Player.cs b/Terraria/Player.cs
+index 3cabe79..5ccfb85 100644
+--- a/Terraria/Player.cs
++++ b/Terraria/Player.cs
+@@ -55466,7 +55466,7 @@ public class Player : Entity, IFixLoadedData
+ 		{
+ 			FileUtilities.Copy(path, path + ".bak", isCloudSave);
+ 		}
+-		RijndaelManaged rijndaelManaged = new RijndaelManaged();
++		SymmetricAlgorithm rijndaelManaged = new ManagedRijndael();
+ 		using Stream stream = (isCloudSave ? ((Stream)new MemoryStream(2000)) : ((Stream)new FileStream(path, FileMode.Create)));
+ 		using CryptoStream cryptoStream = new CryptoStream(stream, rijndaelManaged.CreateEncryptor(ENCRYPTION_KEY, ENCRYPTION_KEY), CryptoStreamMode.Write);
+ 		using BinaryWriter binaryWriter = new BinaryWriter(cryptoStream);
+@@ -55806,7 +55806,7 @@ public class Player : Entity, IFixLoadedData
+ 		bool gotToReadName = false;
+ 		try
+ 		{
+-			RijndaelManaged rijndaelManaged = new RijndaelManaged();
++			SymmetricAlgorithm rijndaelManaged = new ManagedRijndael();
+ 			rijndaelManaged.Padding = PaddingMode.None;
+ 			using (MemoryStream stream = new MemoryStream(FileUtilities.ReadAllBytes(playerPath, cloudSave)))
+ 			{
+diff --git a/Terraria/Program.cs b/Terraria/Program.cs
+index 2c7c19b..c5036af 100644
+--- a/Terraria/Program.cs
++++ b/Terraria/Program.cs
+@@ -242,8 +242,6 @@ public static class Program
+ 	private static void LogFNANativeLibVersions()
+ 	{
+ 		Console.WriteLine(("SDL v" + SDL.SDL_GetVersion() + "." + SDL.SDL_GetRevision()) ?? "");
+-		uint num = FNA3D.FNA3D_LinkedVersion();
+-		Console.WriteLine(("FNA3D v" + num / 10000 + "." + num / 100 % 100 + "." + num % 100) ?? "");
+ 		uint num2 = FAudio.FAudioLinkedVersion();
+ 		Console.WriteLine(("FAudio v" + num2 / 10000 + "." + num2 / 100 % 100 + "." + num2 % 100) ?? "");
+ 	}
+diff --git a/Terraria/RemoteServer.cs b/Terraria/RemoteServer.cs
+index abe41c8..ff33e53 100644
+--- a/Terraria/RemoteServer.cs
++++ b/Terraria/RemoteServer.cs
+@@ -6,7 +6,7 @@ namespace Terraria;
+ 
+ public class RemoteServer
+ {
+-	public ISocket Socket = new TcpSocket();
++	public ISocket Socket = OperatingSystem.IsBrowser() ? new RelaySocket() : new TcpSocket();
+ 
+ 	public bool IsActive;
+ 
+diff --git a/Terraria/Utilities/PlatformUtilities.cs b/Terraria/Utilities/PlatformUtilities.cs
+index ee9231a..9c1637e 100644
+--- a/Terraria/Utilities/PlatformUtilities.cs
++++ b/Terraria/Utilities/PlatformUtilities.cs
+@@ -1,40 +1,12 @@
+ using System;
+ using System.IO;
+-using SDL3;
+ 
+ namespace Terraria.Utilities;
+ 
+ public static class PlatformUtilities
+ {
+-	public unsafe static void SavePng(string path, int width, int height, byte[] data)
++	public static void SavePng(string path, int width, int height, byte[] data)
+ 	{
+-		if (width * height * 4 > data.Length)
+-		{
+-			throw new IndexOutOfRangeException();
+-		}
+-		fixed (byte* ptr = data)
+-		{
+-			IntPtr intPtr = SDL.SDL_CreateSurfaceFrom(width, height, SDL.SDL_PixelFormat.SDL_PIXELFORMAT_ABGR8888, (IntPtr)ptr, width * 4);
+-			if (intPtr == IntPtr.Zero)
+-			{
+-				throw new IOException("Failed to create SDL surface: " + SDL.SDL_GetError());
+-			}
+-			try
+-			{
+-				IntPtr intPtr2 = SDL.SDL_IOFromFile(path, "wb");
+-				if (intPtr2 == IntPtr.Zero)
+-				{
+-					throw new IOException("Failed to open file for writing: " + SDL.SDL_GetError());
+-				}
+-				if (!SDL.SDL_SavePNG_IO(intPtr, intPtr2, true))
+-				{
+-					throw new IOException("Failed to save PNG: " + SDL.SDL_GetError());
+-				}
+-			}
+-			finally
+-			{
+-				SDL.SDL_DestroySurface(intPtr);
+-			}
+-		}
++		PngWriter.Save(path, width, height, data);
+ 	}
+ }
+diff --git a/Terraria/Utils.cs b/Terraria/Utils.cs
+index 347d626..e3f3689 100644
+--- a/Terraria/Utils.cs
++++ b/Terraria/Utils.cs
+@@ -1170,7 +1170,11 @@ public static class Utils
+ 	{
+ 		if (TryCreatingDirectory(folderPath))
+ 		{
+-			if (Platform.IsLinux)
++			if (OperatingSystem.IsBrowser())
++			{
++				WasmHost.OpenFolder(folderPath);
++			}
++			else if (Platform.IsLinux)
+ 			{
+ 				Process.Start(new ProcessStartInfo(folderPath)
+ 				{
