@@ -102,24 +102,37 @@ export async function installContent(manifest, onProgress) {
     report(path);
   };
 
-  // Worker with sync access handles first; whatever it leaves undone goes through the main thread.
-  try {
-    await new Promise((resolve, reject) => {
-      const w = new Worker(new URL('./install-worker.js', import.meta.url), { type: 'module' });
-      w.onmessage = ({ data }) => {
-        if (data.type === 'file') return fileDone(data.path, data.size);
-        w.terminate();
-        if (data.type === 'done') resolve();
-        else reject(new Error(data.message));
-      };
-      w.onerror = (e) => {
-        w.terminate();
-        reject(new Error(e.message || 'install worker failed'));
-      };
-      w.postMessage({ units: planUnits(todo, manifest), concurrency: 8 });
-    });
-  } catch (e) {
-    console.warn('[js] install worker:', e.message, '- continuing on the main thread');
+  // Worker with sync access handles first, restarted when it stalls (OPFS calls can hang without
+  // failing); whatever it leaves undone goes through the main thread.
+  const runWorker = (units) => new Promise((resolve, reject) => {
+    const w = new Worker(new URL('./install-worker.js', import.meta.url), { type: 'module' });
+    let last = Date.now();
+    const stop = (error) => {
+      clearInterval(watchdog);
+      w.terminate();
+      error ? reject(error) : resolve();
+    };
+    const watchdog = setInterval(() => {
+      if (Date.now() - last > 30000) stop(new Error('stalled'));
+    }, 5000);
+    w.onmessage = ({ data }) => {
+      last = Date.now();
+      if (data.type === 'file') fileDone(data.path, data.size);
+      else if (data.type === 'done') stop();
+      else if (data.type === 'error') stop(new Error(data.message));
+    };
+    w.onerror = (e) => stop(new Error(e.message || 'install worker failed'));
+    w.postMessage({ units, concurrency: 8 });
+  });
+  for (let round = 0; round < 5; round++) {
+    const left = todo.filter(([path]) => !finished.has(path));
+    if (!left.length) break;
+    try {
+      await runWorker(planUnits(left, manifest));
+      break;
+    } catch (e) {
+      console.warn('[js] install worker:', e.message, `- ${left.length} files left, restarting`);
+    }
   }
 
   const units = planUnits(todo.filter(([path]) => !finished.has(path)), manifest);

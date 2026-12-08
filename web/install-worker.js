@@ -7,6 +7,14 @@ setInterval(() => {
   for (const [what, [stage, at]] of stages) if (now - at > 10000) console.warn('[install] waiting', ((now - at) / 1000).toFixed(0) + 's', stage, what);
 }, 10000);
 
+let lastAlive = 0;
+function alive() {
+  const now = Date.now();
+  if (now - lastAlive < 1000) return;
+  lastAlive = now;
+  self.postMessage({ type: 'alive' });
+}
+
 async function syncWriter(contentRoot, path) {
   stages.set(path, ['open', Date.now()]);
   const handle = await fileHandle(contentRoot, path);
@@ -21,6 +29,7 @@ async function syncWriter(contentRoot, path) {
   return {
     write(bytes) {
       at += access.write(bytes, { at });
+      alive();
     },
     close() {
       access.flush();
