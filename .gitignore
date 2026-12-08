@@ -19,3 +19,4 @@ web/version.json
 
 # local secrets
 net/relay/config.json
+.wrangler/
