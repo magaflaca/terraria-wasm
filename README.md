@@ -100,3 +100,8 @@ core. Traffic through a proxy is not encrypted.
 The relay limits connections and rooms per address, frame size and bandwidth, and accepts only
 the game's own page as origin. `net/relay/deploy/install.sh` installs it on a server (systemd +
 nginx, Cloudflare addresses only); `config.example.json` lists the settings.
+
+## New Terraria releases
+
+See [PORTING.md](PORTING.md): `tools/port.sh <GOG installer>` decompiles the new release and
+re-applies the patches with a three-way merge.
