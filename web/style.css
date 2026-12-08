@@ -394,3 +394,34 @@ button.link {
   color: #fff;
   text-shadow: 1px 1px 0 var(--ink);
 }
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: #dfe3ff;
+  cursor: inherit;
+  user-select: none;
+}
+
+.option input { position: absolute; opacity: 0; width: 0; height: 0; }
+
+.option .box {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: var(--panel-deep);
+  border: 2px solid rgba(125, 140, 216, 0.8);
+  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.option input:checked + .box {
+  background:
+    linear-gradient(var(--gold), var(--gold)) 2px 2px / 6px 6px no-repeat,
+    var(--panel-deep);
+  border-color: var(--gold);
+}
+
+.option input:focus-visible + .box { outline: 2px solid #fff1a6; outline-offset: 1px; }

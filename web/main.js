@@ -325,6 +325,7 @@ async function bootRuntime() {
   await runtime.runMain();
   setStatus(t.mounting, 0.8);
   await exportsApi.WasmHost.MountStorage();
+  applyNetworkOptions();
 }
 
 async function play() {
@@ -349,6 +350,17 @@ async function play() {
     showCrash(e);
   }
 }
+
+const PROXY_KEY = 'terraria.proxyFallback';
+const proxyFallback = () => localStorage.getItem(PROXY_KEY) !== '0';
+const proxyBox = $('proxy-fallback');
+proxyBox.checked = proxyFallback();
+// Older game builds lack this export; the relay then keeps proxy fallback on.
+const applyNetworkOptions = () => exportsApi?.WasmHost.SetNetworkOptions?.(proxyFallback());
+proxyBox.addEventListener('change', () => {
+  localStorage.setItem(PROXY_KEY, proxyBox.checked ? '1' : '0');
+  applyNetworkOptions();
+});
 
 let pendingInstall = null;
 
