@@ -5,6 +5,7 @@ import { t, lang, gameCulture, applyStatic } from './i18n.js';
 import { initFeedback } from './feedback.js';
 import { applyCursors } from './cursors.js';
 import { initRooms } from './rooms.js';
+import { withChunks } from './chunks.js';
 
 applyStatic();
 fetch('version.json', { cache: 'no-store' })
@@ -304,7 +305,7 @@ async function bootRuntime() {
   ui.canvas.height = h;
 
   const { dotnet } = await import('./_framework/dotnet.js');
-  runtime = await dotnet
+  runtime = await (await withChunks(dotnet))
     .withConfig({ pthreadPoolInitialSize: 16 })
     .withEnvironmentVariable('MONO_SLEEP_ABORT_LIMIT', '99999')
     .withEnvironmentVariable('SDL_AUDIO_DRIVER', params.get('sdlaudio') || '')

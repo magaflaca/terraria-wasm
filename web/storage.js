@@ -1,4 +1,5 @@
 // OPFS storage: Content/ (game assets) and Terraria/ (saves), mounted in the game at /opfs.
+import { fileHandle, planUnits, streamUnit } from './content-units.js';
 
 export const CONTENT_DIR = 'Content';
 export const SAVE_DIR = 'Terraria';
@@ -74,13 +75,13 @@ export async function installContent(manifest, onProgress) {
   let lastReport = 0;
   const checker = async () => {
     while (nextCheck < files.length) {
-      const [path, size] = files[nextCheck++];
-      const f = await tryGetFile(contentRoot, path);
-      if (f && f.size === size) {
-        doneBytes += size;
+      const entry = files[nextCheck++];
+      const f = await tryGetFile(contentRoot, entry[0]);
+      if (f && f.size === entry[1]) {
+        doneBytes += entry[1];
         doneFiles++;
       } else {
-        todo.push([path, size]);
+        todo.push(entry);
       }
       checked++;
       if (performance.now() - lastReport > 200) {
@@ -92,53 +93,48 @@ export async function installContent(manifest, onProgress) {
   await Promise.all(Array.from({ length: 16 }, checker));
   report('');
 
-  // Worker with sync access handles first; whatever it leaves undone goes through the main thread.
   const finished = new Set();
+  const fileDone = (path, size) => {
+    if (finished.has(path)) return;
+    finished.add(path);
+    doneBytes += size;
+    doneFiles++;
+    report(path);
+  };
+
+  // Worker with sync access handles first; whatever it leaves undone goes through the main thread.
   try {
     await new Promise((resolve, reject) => {
-      const w = new Worker(new URL('./install-worker.js', import.meta.url));
+      const w = new Worker(new URL('./install-worker.js', import.meta.url), { type: 'module' });
       w.onmessage = ({ data }) => {
-        if (data.type === 'file') {
-          finished.add(data.path);
-          doneBytes += data.size;
-          doneFiles++;
-          report(data.path);
-        } else {
-          w.terminate();
-          if (data.type === 'done') resolve();
-          else reject(new Error(data.message));
-        }
+        if (data.type === 'file') return fileDone(data.path, data.size);
+        w.terminate();
+        if (data.type === 'done') resolve();
+        else reject(new Error(data.message));
       };
       w.onerror = (e) => {
         w.terminate();
         reject(new Error(e.message || 'install worker failed'));
       };
-      w.postMessage({ todo, concurrency: 8 });
+      w.postMessage({ units: planUnits(todo, manifest), concurrency: 8 });
     });
   } catch (e) {
     console.warn('[js] install worker:', e.message, '- continuing on the main thread');
   }
-  const rest = todo.filter(([path]) => !finished.has(path));
-  todo.length = 0;
-  todo.push(...rest);
 
+  const units = planUnits(todo.filter(([path]) => !finished.has(path)), manifest);
+  const writer = async (path) => {
+    const writable = await (await fileHandle(contentRoot, path)).createWritable();
+    return { write: (bytes) => writable.write(bytes), close: () => writable.close() };
+  };
   let next = 0;
   const worker = async () => {
-    while (next < todo.length) {
-      const [path, size] = todo[next++];
-      const url = 'content/' + path.split('/').map(encodeURIComponent).join('/');
+    while (next < units.length) {
+      const unit = units[next++];
       let lastError;
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
-          const res = await fetch(url);
-          if (!res.ok) throw new Error(`${res.status} ${url}`);
-          // stream to disk: the wave bank alone is ~470 MB
-          const parts = path.split('/');
-          const name = parts.pop();
-          const dir = await dirAt(contentRoot, parts.join('/'), true);
-          const handle = await dir.getFileHandle(name, { create: true });
-          await res.body.pipeTo(await handle.createWritable());
-          if ((await handle.getFile()).size !== size) throw new Error(`size mismatch for ${path}`);
+          await streamUnit({ ...unit, files: unit.files.filter(([path]) => !finished.has(path)) }, writer, fileDone);
           lastError = null;
           break;
         } catch (e) {
@@ -146,9 +142,6 @@ export async function installContent(manifest, onProgress) {
         }
       }
       if (lastError) throw lastError;
-      doneBytes += size;
-      doneFiles++;
-      report(path);
     }
   };
   await Promise.all(Array.from({ length: 8 }, worker));

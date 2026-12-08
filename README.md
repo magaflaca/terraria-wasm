@@ -19,6 +19,10 @@ python tools/serve.py --content <gog>/data/noarch/game/Content
 
 Open http://127.0.0.1:8080. The GOG `.sh` installer is a zip, extract it with anything.
 
+Static hosting (Cloudflare Pages and the like): `python tools/pages.py --content <Content>` builds
+`.tools/pages-dist`, with files over 24 MiB split into parts and small Content files packed when the
+site would go over 20k files. The page joins them back on load.
+
 Changed something in `src/game`? `python tools/gamepatch.py make` updates the patch.
 New Terraria release? See [PORTING.md](PORTING.md).
 

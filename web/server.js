@@ -1,11 +1,13 @@
 // Hidden "Host & Play" frame: a second .NET runtime running a dedicated server on a relay room (RoomHost.cs).
 
+import { withChunks } from './chunks.js';
+
 const post = (data) => parent.postMessage({ terrariaRoom: data }, location.origin);
 
 async function start() {
   const request = JSON.parse(decodeURIComponent(location.hash.slice(1)));
   const { dotnet } = await import('./_framework/dotnet.js');
-  const runtime = await dotnet
+  const runtime = await (await withChunks(dotnet))
     .withConfig({ pthreadPoolInitialSize: 12 })
     .withEnvironmentVariable('MONO_SLEEP_ABORT_LIMIT', '99999')
     .withEnvironmentVariable('MONO_LOG_LEVEL', 'error')
