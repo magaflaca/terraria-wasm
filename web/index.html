@@ -56,7 +56,10 @@
     <footer>
       <span id="storage"></span>
       <span id="egg" class="egg"></span>
-      <button id="reset-content" class="link" data-i18n="wipe" disabled></button>
+      <span class="links">
+        <button id="open-feedback" class="link" data-i18n="feedback"></button>
+        <button id="reset-content" class="link" data-i18n="wipe" disabled></button>
+      </span>
     </footer>
   </main>
 </div>
@@ -75,6 +78,27 @@
       <button id="wipe-ok" class="btn danger" data-i18n="wipeOk"></button>
     </div>
   </div>
+</div>
+
+<div id="feedback" class="crash dialog" hidden>
+  <form id="feedback-form" class="dialog-box feedback-box">
+    <h2 data-i18n="feedbackTitle"></h2>
+    <div class="segmented" role="radiogroup">
+      <label><input type="radio" name="kind" value="bug" checked><span data-i18n="feedbackBug"></span></label>
+      <label><input type="radio" name="kind" value="idea"><span data-i18n="feedbackIdea"></span></label>
+    </div>
+    <textarea id="feedback-message" name="message" rows="7" maxlength="2000" required minlength="10" data-i18n-placeholder="feedbackPlaceholder"></textarea>
+    <div class="feedback-row">
+      <input id="feedback-contact" name="contact" maxlength="100" autocomplete="off" data-i18n-placeholder="feedbackContact">
+      <span id="feedback-count" class="count">0 / 2000</span>
+    </div>
+    <input name="website" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <p id="feedback-status" class="feedback-status" role="status"></p>
+    <div class="dialog-actions">
+      <button id="feedback-cancel" type="button" class="btn" data-i18n="cancel"></button>
+      <button id="feedback-send" type="submit" class="btn primary" data-i18n="send"></button>
+    </div>
+  </form>
 </div>
 
 <div id="crash" class="crash" hidden>

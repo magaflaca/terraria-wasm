@@ -1,4 +1,4 @@
-// terraria-wasm relay: GET /api/servers, WS /connect?host=&port=[&proxy=0], /bridge/<id>, /host, /join/<room>.
+// terraria-wasm relay: GET /api/servers, POST /api/feedback, WS /connect?host=&port=[&proxy=0], /bridge/<id>, /host, /join/<room>.
 
 import http from 'node:http';
 import net from 'node:net';
@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { createPolicy } from './netpolicy.mjs';
+import { createFeedback } from './feedback.mjs';
 import { ProxyPool } from './proxypool.mjs';
 import { socksConnect } from './socks5.mjs';
 import { DEFAULT_FULL_PATTERNS, isFullKick, isHello, isServerReply } from './terraria.mjs';
@@ -36,6 +37,7 @@ const proxies = new ProxyPool(config.proxies, {
   stateFile: config.proxies?.stateFile,
   selfAddresses: config.ownAddresses || [],
 });
+const feedback = createFeedback(config.feedback, log);
 const fullPatterns = (config.proxies?.fullPatterns || DEFAULT_FULL_PATTERNS).map((p) => new RegExp(p, 'i'));
 
 const connsByIp = new Map();
@@ -118,6 +120,17 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors });
     res.end(JSON.stringify({ servers: list }));
     return;
+  }
+  if (url.pathname === '/api/feedback') {
+    if (!originAllowed(req)) {
+      res.writeHead(403, cors);
+      return res.end();
+    }
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, { ...cors, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' });
+      return res.end();
+    }
+    if (req.method === 'POST') return void feedback(req, res, clientIp(req), cors);
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors });

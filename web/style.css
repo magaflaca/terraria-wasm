@@ -248,6 +248,8 @@ footer {
 
 .egg { color: var(--gold); font-weight: bold; }
 
+footer .links { display: flex; gap: 14px; }
+
 button.link {
   background: none;
   border: none;
@@ -388,6 +390,64 @@ button.link {
 .wipe-check input { margin-top: 3px; accent-color: var(--danger); }
 
 .dialog-actions { display: flex; gap: 10px; margin-top: 6px; }
+
+.feedback-box { align-items: stretch; text-align: left; }
+
+.feedback-box h2 { text-align: center; color: var(--gold); }
+
+.segmented { display: flex; align-self: center; border: 2px solid var(--panel-edge); box-shadow: 2px 2px 0 var(--ink); }
+
+.segmented input { position: absolute; opacity: 0; width: 0; height: 0; }
+
+.segmented span {
+  display: block;
+  padding: 5px 16px;
+  font-size: 13px;
+  color: var(--muted);
+  background: var(--panel-deep);
+  user-select: none;
+}
+
+.segmented label + label span { border-left: 2px solid var(--panel-edge); }
+
+.segmented input:checked + span { color: var(--ink); background: var(--gold); box-shadow: inset 2px 2px 0 #fff1a6, inset -2px -2px 0 var(--gold-deep); }
+
+.segmented input:focus-visible + span { outline: 2px solid #fff1a6; outline-offset: -4px; }
+
+.feedback-box textarea, .feedback-box input:not([type]) {
+  width: 100%;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+  background: rgba(10, 12, 40, 0.85);
+  border: 2px solid rgba(125, 140, 216, 0.6);
+  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.35);
+  border-radius: 0;
+  outline: none;
+  resize: none;
+}
+
+.feedback-box textarea:focus, .feedback-box input:not([type]):focus { border-color: var(--gold); }
+
+.feedback-box ::placeholder { color: #8890bb; }
+
+.feedback-row { display: flex; gap: 10px; align-items: center; }
+
+.feedback-row input { flex: 1; }
+
+.count { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.feedback-box .trap { position: absolute; left: -9999px; width: 1px; height: 1px; }
+
+.feedback-box .feedback-status { min-height: 1.5em; text-align: center; }
+
+.feedback-status.ok { color: var(--green); }
+
+.feedback-status.error { color: var(--danger); }
+
+.feedback-box .dialog-actions { align-self: center; }
 
 .btn.danger {
   background: var(--danger);

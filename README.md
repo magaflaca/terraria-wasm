@@ -20,7 +20,7 @@ server serves the assets from your own `Content` folder.
 | `FNA/` | FNA 25.02 with `patches/FNA.patch` (requestAnimationFrame main loop, SDL flag shims). |
 | `statics/` | Emscripten builds of SDL3, FNA3D, FAudio, MojoShader (pthreads). |
 | `web/` | Launcher page: installs the assets into the browser, imports and exports saves, boots the runtime. |
-| `net/relay/` | WebSocket relay for multiplayer and the proxy fallback. |
+| `net/relay/` | WebSocket relay for multiplayer, proxy fallback and the feedback form. |
 | `tools/` | Setup, decompile and patch, port, build, dev server, headless browser test. |
 
 The game runs on the .NET "deputy" thread (a web worker). The page canvas is transferred to it as
@@ -100,6 +100,13 @@ core. Traffic through a proxy is not encrypted.
 The relay limits connections and rooms per address, frame size and bandwidth, and accepts only
 the game's own page as origin. `net/relay/deploy/install.sh` installs it on a server (systemd +
 nginx, Cloudflare addresses only); `config.example.json` lists the settings.
+
+## Feedback
+
+The launcher's "Bugs and ideas" dialog posts to the relay's `/api/feedback`, which forwards it to
+a Discord webhook as an embed. The webhook is only in the relay's config (`feedback.webhook`, plus
+`feedback.threadId` for a forum channel), never in the page; the relay checks the origin and
+rate-limits per address and overall.
 
 ## New Terraria releases
 

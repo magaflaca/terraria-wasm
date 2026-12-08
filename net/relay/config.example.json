@@ -14,5 +14,9 @@
     "stateFile": "/var/lib/terraria-wasm-relay/proxies.json",
     "target": 40,
     "maxAttempts": 3
+  },
+  "feedback": {
+    "webhook": "",
+    "threadId": ""
   }
 }

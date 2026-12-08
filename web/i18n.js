@@ -57,6 +57,18 @@ const STRINGS = {
     wipeOk: 'Delete',
     wiping: 'Deleting...',
     cancel: 'Cancel',
+    feedback: 'Bugs and ideas',
+    feedbackTitle: 'Report a bug or suggest something',
+    feedbackBug: 'Bug',
+    feedbackIdea: 'Suggestion',
+    feedbackPlaceholder: 'What happened, or what would you like to see? For bugs: what you did, what you expected and your browser.',
+    feedbackContact: 'Discord user or email (optional)',
+    send: 'Send',
+    sending: 'Sending...',
+    feedbackSent: 'Thanks! Your message was sent.',
+    feedbackShort: 'Write a bit more (at least 10 characters).',
+    feedbackLimited: 'Too many messages. Try again in a few minutes.',
+    feedbackFailed: 'Could not send it right now. Try again later.',
     proxyFallback: 'Leave from another IP when a server is full',
     proxyFallbackHint: 'Many servers take only a few players per IP, and every browser player reaches them from the same relay. When a server refuses for that, the relay retries through a public proxy. That traffic is not encrypted: do not use a server password you use anywhere else.',
     needsDownload: 'Press Play to download the game.',
@@ -158,6 +170,18 @@ const STRINGS = {
     wipeOk: 'Borrar',
     wiping: 'Borrando...',
     cancel: 'Cancelar',
+    feedback: 'Bugs e ideas',
+    feedbackTitle: 'Reportar un bug o sugerir algo',
+    feedbackBug: 'Bug',
+    feedbackIdea: 'Sugerencia',
+    feedbackPlaceholder: '¿Qué pasó o qué te gustaría ver? Si es un bug: qué hiciste, qué esperabas y tu navegador.',
+    feedbackContact: 'Usuario de Discord o correo (opcional)',
+    send: 'Enviar',
+    sending: 'Enviando...',
+    feedbackSent: '¡Gracias! Tu mensaje fue enviado.',
+    feedbackShort: 'Escribe un poco más (al menos 10 caracteres).',
+    feedbackLimited: 'Demasiados mensajes. Prueba de nuevo en unos minutos.',
+    feedbackFailed: 'No se pudo enviar ahora. Prueba más tarde.',
     proxyFallback: 'Salir por otra IP si un servidor está lleno',
     proxyFallbackHint: 'Muchos servidores aceptan pocos jugadores por IP, y todos los jugadores del navegador llegan desde el mismo relay. Si un servidor rechaza por eso, el relay reintenta a través de un proxy público. Ese tráfico no va cifrado: no uses una contraseña de servidor que uses en otro lado.',
     needsDownload: 'Toca Jugar para descargar el juego.',
@@ -253,4 +277,5 @@ export function applyStatic(root = document) {
   document.title = t.title;
   for (const el of root.querySelectorAll('[data-i18n]')) el.textContent = t[el.dataset.i18n];
   for (const el of root.querySelectorAll('[data-i18n-title]')) el.title = t[el.dataset.i18nTitle];
+  for (const el of root.querySelectorAll('[data-i18n-placeholder]')) el.placeholder = t[el.dataset.i18nPlaceholder];
 }
