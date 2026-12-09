@@ -477,7 +477,8 @@ $('wipe-ok').addEventListener('click', async () => {
   location.reload();
 });
 
-const BLOCKED = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace', 'F1', 'F3', 'F5', 'F7', 'F11', 'Slash', 'Quote']);
+// Printable keys stay allowed on keydown: cancelling it would also cancel the keypress SDL reads text from.
+const BLOCKED = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace', 'F1', 'F3', 'F5', 'F7', 'F11']);
 window.addEventListener('keydown', (e) => {
   if (e.code === 'F11' || (e.code === 'Enter' && e.altKey)) {
     e.preventDefault();
@@ -487,6 +488,10 @@ window.addEventListener('keydown', (e) => {
   if (!ui.launcher.classList.contains('hidden')) return;
   if (BLOCKED.has(e.code) || e.ctrlKey || e.altKey) e.preventDefault();
 }, { capture: true });
+// Firefox's quick find (/ and ') runs as the keypress default action, after the game got the character.
+window.addEventListener('keypress', (e) => {
+  if (ui.launcher.classList.contains('hidden')) e.preventDefault();
+});
 ui.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 function isMobile() {
